@@ -45,3 +45,10 @@ test("opt-in runner reports each result and fails on a missing venue under HTTP 
   assert.match(stdout, /FAIL coinbase/);
   assert.equal(stdout.match(/^PASS /gm)?.length, 9);
 });
+
+test("opt-in runner reports all ten successful public reads under HTTP mocks", () => {
+  const { status, stdout, stderr } = run(["scripts/live.js"], { RUN_LIVE_TESTS: "1" });
+  assert.equal(status, 0, stderr);
+  assert.equal(stdout.match(/^PASS /gm)?.length, 10);
+  assert.match(stdout, /PASS coinbase BTC-USD 2026-01-01T22:00:00.000Z/);
+});

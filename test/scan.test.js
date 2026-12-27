@@ -61,3 +61,44 @@ test("invalid options rejected before fetching", async () => {
     await assert.rejects(scan(options), RangeError);
   }
 });
+
+test("Coinbase ETH 15m handles shuffled string timestamps, duplicates and a malformed price", async () => {
+  const step = 15 * 60_000;
+  function bar(offset, close) {
+    return {
+      start: String((cutoff - offset * step) / 1000),
+      high: "25",
+      low: "5",
+      open: "12",
+      close,
+      volume: "1",
+    };
+  }
+  nock("https://api.coinbase.com")
+    .get("/api/v3/brokerage/market/products/ETH-USD/candles")
+    .query(
+      (params) =>
+        params.granularity === "FIFTEEN_MINUTE" &&
+        params.start === String((cutoff - 200 * step) / 1000) &&
+        params.end === String(cutoff / 1000),
+    )
+    .reply(200, {
+      candles: [
+        bar(2, "16"),
+        bar(0, "22"),
+        bar(4, "10"),
+        bar(1, "invalid"),
+        bar(3, "14"),
+        bar(2, "16"),
+      ],
+    });
+  // Only Coinbase is reachable in this replay. All other HTTP calls are blocked.
+  const report = await scan({ asset: "ETH", interval: "15m", period: 2 });
+  assert.equal(report.candleStart, new Date(cutoff - 2 * step).toISOString());
+  assert.equal(report.candleEnd, new Date(cutoff - step).toISOString());
+  assert.equal(report.bars, 3);
+  const successful = report.rows.filter((row) => !("error" in row));
+  assert.equal(successful.length, 1);
+  assert.equal(successful[0].market, "ETH-USD");
+  assert.equal(successful[0].ema, 12 + ((16 - 12) * 2) / 3);
+});
