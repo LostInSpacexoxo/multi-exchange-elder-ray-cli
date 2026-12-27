@@ -9,9 +9,14 @@ export const hour = 3600000;
 
 // At the shared candle, the first three closes average 12. The next close
 // is 20, giving EMA 16. The final closed bar is missing on Coinbase.
-export function mockMarkets({ coinbaseStatus = 200, gateClosed = true, okxClosed = true } = {}) {
-  const bars = [10, 14, 12, 20, 30, 90].map((c, i) => {
-    const ms = cutoff + (i - 5) * hour;
+export function mockMarkets({
+  coinbaseStatus = 200,
+  gateClosed = true,
+  okxClosed = true,
+  warmup = 0,
+} = {}) {
+  const bars = [...Array(warmup).fill(10), 10, 14, 12, 20, 30, 90].map((c, i) => {
+    const ms = cutoff + (i - warmup - 5) * hour;
     return {
       ms,
       sec: String(ms / 1000),
@@ -41,7 +46,7 @@ export function mockMarkets({ coinbaseStatus = 200, gateClosed = true, okxClosed
       l,
       o,
       "3",
-      String(i !== 5 && (gateClosed || i !== 4)),
+      String(i !== warmup + 5 && (gateClosed || i !== warmup + 4)),
     ]),
   );
   get(
